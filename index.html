@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Magyar Ábécé — Háromgyűrűs definíciós játék (teljes lista)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --primary:#2BB6B4; --bg:#FFF7F2; --surface:#fff; --border:#E6E9EF;
+    --text:#1F2937; --muted:#6B7280; --ok:#2F9E44; --err:#D92D20;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);transform:scale(0.82);transform-origin: top center;color:var(--text)}
+  .container{max-width:1200px;margin:32px auto;padding:0 16px;display:grid;grid-template-columns:1fr 440px;gap:24px}
+  @media(max-width:980px){.container{grid-template-columns:1fr}}
+  .card,.panel{background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:0 10px 30px rgba(17,24,39,.06);padding:16px}
+  .ring-area{position:relative;aspect-ratio:1/1;border:1px dashed var(--border);border-radius:12px;background:linear-gradient(180deg,#fff,#fafafa);overflow:hidden}
+  .letter{position:absolute;width:70px;height:70px;border-radius:999px;display:grid;place-items:center;
+          background:#f1f5f9;border:1px solid #E2E8F0;font-weight:800;cursor:pointer;user-select:none;
+          transition:all .15s;font-size:16px;text-align:center;padding:6px}
+  .letter:hover{transform:translateY(-3px);box-shadow:0 10px 30px rgba(2,6,23,.08)}
+  .letter.active{background:rgba(43,182,180,.12);color:var(--primary);border-color:var(--primary)}
+  .letter.done{background:rgba(47,158,68,.08);color:#166534;border-color:#86EFAC;box-shadow:0 10px 26px rgba(34,197,94,.12)}
+  .letter.passed{background:#F8FAFC;color:#64748B;border-color:#E2E8F0;opacity:.9}
+  .panel{display:flex;flex-direction:column;gap:12px}
+  .stats{display:flex;gap:12px;color:var(--muted);font-weight:700;flex-wrap:wrap}
+  .stats b{color:var(--text)}
+  .timer{font-variant-numeric:tabular-nums;font-size:28px;font-weight:800;padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:#fff}
+  .clue{min-height:120px;border-radius:12px;padding:12px 14px;background:#fff;border:1px solid var(--border);white-space:pre-wrap}
+  .big-letter{display:inline-grid;place-items:center;width:40px;height:40px;margin-right:12px;border-radius:999px;background:var(--primary);color:#fff;font-weight:800}
+  .controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  input[type="text"]{flex:1;min-height:46px;padding:10px 14px;font-size:16px;color:var(--text);background:#fff;border-radius:12px;border:1px solid var(--border);outline:none}
+  input[type="text"]:focus{border-color:var(--primary);box-shadow:0 0 0 4px rgba(43,182,180,.12)}
+  .btn{min-height:44px;padding:10px 14px;border:1px solid var(--border);border-radius:12px;font-weight:800;cursor:pointer;background:#fff;color:var(--text);transition:.12s}
+  .btn:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(2,6,23,.06)}
+  .btn.primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+  .btn.secondary{background:#F1F5F9}
+  .feedback{min-height:24px;font-weight:800}
+  .ok{color:var(--ok)} .bad{color:var(--err)} .muted{color:var(--muted)}
+  .bottom-controls{margin-top:18px;padding-top:12px;border-top:1px dashed var(--border);display:flex;justify-content:center}
+  .bonus {position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) scale(0.5);font-size:48px;font-weight:900;color:var(--ok);opacity:0;transition:transform .6s,opacity .6s;text-shadow:0 10px 30px rgba(47,158,68,.18);pointer-events:none}
+  .bonus.show{transform:translate(-50%,-50%) scale(1.4);opacity:1}
+  .note{font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="card">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;color:var(--muted);font-weight:700">
+      <span style="width:10px;height:10px;border-radius:999px;background:var(--primary);display:inline-block"></span> Magyar Ábécé — Háromgyűrűs játék (teljes lista)
+    </div>
+    <div class="ring-area" id="ring">
+      <div id="bonus" class="bonus">+10</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+      <div class="stats">
+        <span>Pont: <b id="score">0</b></span>
+        <span>Megoldva: <b id="solved">0</b>/ <b id="total">0</b></span>
+        <span>Passz: <b id="passed">0</b></span>
+        <span>Hátra: <b id="left">0</b></span>
+      </div>
+      <div class="timer" id="timer">05:00</div>
+    </div>
+
+    <div class="clue" id="clue"><span class="muted">Kattints egy betűre — az idő az első kattintástól indul.</span></div>
+
+    <div class="controls">
+      <input id="answer" type="text" placeholder="Válasz…" autocomplete="off" disabled />
+      <button id="submit" class="btn primary" disabled>Beküld</button>
+      <button id="pass" class="btn secondary" disabled>Passz</button>
+    </div>
+
+    <div class="bottom-controls">
+      <button id="reset" class="btn">Reset</button>
+    </div>
+
+    <div class="feedback" id="feedback"></div>
+    <div class="note">A válasz kis-/nagybetűtől független; a helyes szó az adott betűvel kezdődik.</div>
+  </div>
+</div>
+
+<audio id="ding" preload="auto" src="https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg"></audio>
+
+<script>
+/* ====== CLUES (a feltöltött dokumentum alapján) ======
+   Pontosan a Betűk.docx-ből másolt definíciók minden betűhöz (3-3).
+   A válaszok kisbetűs formában szerepelnek.
+*/
+
+const LETTERS = [
+  "A","Á","B","C","Cs","D","E","É","F","G","Gy","H","I","Í","J","K","L","M","N","Ny",
+  "O","Ó","Ö","Ő","P","R","S","Sz","T","Ty","U","Ú","Ü","Ű","V","Z","Zs"
+];
+
+const CLUES = {
+  "A":[
+    {clue:"Üvegből készült nyílás a falban, amin át bejön a fény és a levegő.", answers:["ablak"]},
+    {clue:"Gyorsan futó, szarvas afrikai állat, rokon a kecskével és a szarvassal.", answers:["antilop"]},
+    {clue:"Édes, kerek gyümölcs, általában piros, zöld vagy sárga színű.", answers:["alma"]}
+  ],
+  "Á":[
+    {clue:"Bútor, ami pihenésre és alvásra szolgál, általában matrac van rajta.", answers:["ágy"]},
+    {clue:"Házak tetején dolgozó szakember.", answers:["ács"]},
+    {clue:"Kisméretű, sötétkék, édes bogyós gyümölcs.", answers:["áfonya"]}
+  ],
+  "B":[
+    {clue:"Füllel ellátott, henger alakú edény, forró italok ivására.", answers:["bögre"]},
+    {clue:"Kétéltű állat, puha bőrrel és hosszú lábakkal, ugrik és brekeg.", answers:["béka"]},
+    {clue:"Mezőgazdasági gabona, amiből lisztet és kenyeret készítenek.", answers:["búza"]}
+  ],
+  "C":[
+    {clue:"Vékony fahenger, amiben grafit van, rajzoláshoz és íráshoz.", answers:["ceruza"]},
+    {clue:"Nagy, tengeri ragadozó hal, éles fogakkal és porcos csontvázzal.", answers:["cápa"]},
+    {clue:"Szobanövény, színes, felálló szirmú virágokkal, télen virágzik.", answers:["ciklámen"]}
+  ],
+  "Cs":[
+    {clue:"Erős lábbeli, ami a bokát és a lábszár egy részét is fedi.", answers:["csizma"]},
+    {clue:"Lassú állat, házzal a hátán, ami védi; nyálkás nyomot hagy.", answers:["csiga"]},
+    {clue:"A vadrózsa piros termése, amiből teát és lekvárt főznek C-vitamin miatt.", answers:["csipkebogyó"]}
+  ],
+  "D":[
+    {clue:"Kemény falú, négyszögletes tároló, dolgok pakolására és szállítására.", answers:["doboz"]},
+    {clue:"Hosszú nyakú és lábú, gázló madár, kecsesen sétál a vízparton.", answers:["daru"]},
+    {clue:"Kemény héjú csonthéjas gyümölcs, amit főleg sütéshez használnak.", answers:["dió"]}
+  ],
+  "E":[
+    {clue:"Összecsukható, kupola alakú eszköz, ami megvéd az esőtől.", answers:["esernyő"]},
+    {clue:"Nagy fülű, hosszú ormányú, növényevő emlős, a Föld legnagyobb szárazföldi állata.", answers:["elefánt"]},
+    {clue:"Piros, édes bogyós gyümölcs, amit a földön futó indák hoznak.", answers:["eper"]}
+  ],
+  "É":[
+    {clue:"Kerek, fém díj, amit versenyeken vagy teljesítményért kapnak.", answers:["érem"]},
+    {clue:"Napszak, amikor sötét van, legtöbbször ilyenkor alszunk.", answers:["éjszaka"]},
+    {clue:"A vízparton növő fafajta, ami a nedves talajt szereti.", answers:["égerfa"]}
+  ],
+  "F":[
+    {clue:"Fogazott eszköz, amit a haj rendezésére és kibontására használnak.", answers:["fésű"]},
+    {clue:"Vadon élő, kutyafélék családjába tartozó ragadozó, falkában él.", answers:["farkas"]},
+    {clue:"Tűlevelű örökzöld fa, ami télen is megtartja a levelét.", answers:["fenyő"]}
+  ],
+  "G":[
+    {clue:"Húros hangszer, amit pengetéssel vagy ujjal játszanak.", answers:["gitár"]},
+    {clue:"A leggyorsabb szárazföldi állat, fekete pöttyös bundája van.", answers:["gepárd"]},
+    {clue:"Tüskés bokor, apró piros bogyókat terem, amit gyógynövényként használnak.", answers:["galagonya"]}
+  ],
+  "Gy":[
+    {clue:"Kerek ékszer, amit általában az ujjon viselnek.", answers:["gyűrű"]},
+    {clue:"Kúszó-mászó hüllő, hosszú farokkal, gyorsan fut a köveken.", answers:["gyík"]},
+    {clue:"Fehér, harang alakú, illatos virág, ami tavasszal nyílik.", answers:["gyöngyvirág"]}
+  ],
+  "H":[
+    {clue:"Építmény, ami két pontot köt össze, pl. folyó vagy völgy felett.", answers:["híd"]},
+    {clue:"Apró, nagyon szorgalmas rovar, nagy kolóniákban él bolyban.", answers:["hangya"]},
+    {clue:"Föld alatt növő zöldség, erős ízű, amit főzéshez használnak. A lecsó egyik fontos alapanyaga.", answers:["hagyma"]}
+  ],
+  "I":[
+    {clue:"Üvegből készült búra, ami fényt termel, amikor elektromos áramot kapcsolunk rá.", answers:["izzó"]},
+    {clue:"Egy negatív tulajdonság: nem szeret adni másoknak.", answers:["irigy"]},
+    {clue:"Kisméretű, illatos, általában lila virág, ami kora tavasszal nyílik.", answers:["ibolya"]}
+  ],
+  "Í":[
+    {clue:"Régi, mechanikus gép, ami papírra ütve készít betűket.", answers:["írógép"]},
+    {clue:"Olyan állat, aminek külső váz van, és a lábai ízekből állnak (pl. rovarok, pókok).", answers:["ízeltlábú"]},
+    {clue:"Sima felületű bútor, amin írni, olvasni és számítógépezni lehet.", answers:["íróasztal"]}
+  ],
+  "J":[
+    {clue:"Szórakozásra és időtöltésre szolgáló eszköz vagy tevékenység.", answers:["játék"]},
+    {clue:"Gyapjas, szelíd, kérődző állat, amit gyapjúért és húsért tartanak.", answers:["juh"]},
+    {clue:"Magas, karcsú fenyőfajta, nagyon gyakran ültetik parkokba.", answers:["jegenyefenyő"]}
+  ],
+  "K":[
+    {clue:"Fejre illeszthető ruhadarab, ami véd a naptól vagy az esőtől.", answers:["kalap"]},
+    {clue:"Az ember leghűségesebb háziállata, az egyik leggyakoribb emlős.", answers:["kutya"]},
+    {clue:"Sivatagi növény, ami hosszú időn át képes vizet tárolni, tüskéi vannak.", answers:["kaktusz"]}
+  ],
+  "L":[
+    {clue:"Fényt adó eszköz, ami a sötétben látást segíti.", answers:["lámpa"]},
+    {clue:"Nagy, erős, háziasított emlős, amit régen igavonásra és közlekedésre használtak.", answers:["ló"]},
+    {clue:"Nagy, gyakran illatos virág, ami a tisztaság szimbóluma.", answers:["liliom"]}
+  ],
+  "M":[
+    {clue:"Kicsi, hordozható telefon, amivel bárhol lehet internetezni és beszélni.", answers:["mobil"]},
+    {clue:"Nagy testű, erős emlős, ami télen gyakran alszik téli álmot.", answers:["medve"]},
+    {clue:"Csonthéjas termés, amit főleg nassolásra vagy édességekben használnak.", answers:["mogyoró"]}
+  ],
+  "N":[
+    {clue:"Ruhadarab, ami a deréktól a bokáig ér.", answers:["nadrág"]},
+    {clue:"Középkorú hölgy (rokoni megszólítás).", answers:["néni"]},
+    {clue:"Sárga vagy fehér, tölcsér alakú virág, ami a tavasz jelképe.", answers:["nárcisz"]}
+  ],
+  "Ny":[
+    {clue:"Ülés, amit a ló hátára helyeznek, hogy a lovas kényelmesen ülhessen.", answers:["nyereg"]},
+    {clue:"Kis ragadozó emlős, ami néha a padlásokon fészkel.", answers:["nyest"]},
+    {clue:"Hosszú fülű, gyorsan szaporodó, növényevő emlős.", answers:["nyúl"]}
+  ],
+  "O":[
+    {clue:"Két pengéből álló eszköz, vágásra használják.", answers:["olló"]},
+    {clue:"A 'dzsungel királya', erős, nagymacska, hímnek sörénye van.", answers:["oroszlán"]},
+    {clue:"Elegáns és feltűnő szobanövény, különleges virágokkal.", answers:["orchidea"]}
+  ],
+  "Ó":[
+    {clue:"Eszköz, ami az idő mérésére és kijelzésére szolgál.", answers:["óra"]},
+    {clue:"Nagyon hosszúra megnövő, nem mérges kígyó, ami megfojtja áldozatát.", answers:["óriáskígyó"]},
+    {clue:"Melléknév: nagyon régi, régies hangulatú.", answers:["ódon"]}
+  ],
+  "Ö":[
+    {clue:"Derékon viselt, hosszú szíj, ami tartja a nadrágot vagy díszít.", answers:["öv"]},
+    {clue:"Erős, ragadozó madár, ami magasan kering az égen.", answers:["ölyv"]},
+    {clue:"Végtelen, soha véget nem érő (melléknév).", answers:["örök"]}
+  ],
+  "Ő":[
+    {clue:"Hosszúkás, hullámos sütőforma, amit sütemények készítéséhez használnak.", answers:["őzgerinc"]},
+    {clue:"Kecses, kisebb testű szarvasféle, amit gyakran látni az erdőben.", answers:["őz"]},
+    {clue:"Évszak (sárguló levelek, lehulló termés).", answers:["ősz"]}
+  ],
+  "P":[
+    {clue:"Puha, tömött zsák, amit a fej alá teszünk alváskor.", answers:["párna"]},
+    {clue:"Nyolc lábú ízeltlábú, ami hálóval fogja el a zsákmányát.", answers:["pók"]},
+    {clue:"Kúpos, piros, sárga vagy zöld zöldség, amit főzéshez és nyersen is eszünk.", answers:["paprika"]}
+  ],
+  "R":[
+    {clue:"Textilből készült öltözék, amit a test eltakarására és díszítésére viselünk.", answers:["ruha"]},
+    {clue:"Okos, vörös szőrű ragadozó, ami mindenevő.", answers:["róka"]},
+    {clue:"Tüskés szárú, illatos virág, a szeretet jelképe.", answers:["rózsa"]}
+  ],
+  "S":[
+    {clue:"Melléknév: felszíne egyenletes, nincsenek rajta ráncok.", answers:["sima"]},
+    {clue:"Nagytestű, erős ragadozó madár, éles látással.", answers:["sas"]},
+    {clue:"A 'kevés' ellentéte; nagy mennyiség.", answers:["sok"]}
+  ],
+  "Sz":[
+    {clue:"Elektronikus gép, ami információkat tárol, feldolgoz és megjelenít.", answers:["számítógép"]},
+    {clue:"Agancsos, nagy emlős, ami az erdőben él.", answers:["szarvas"]},
+    {clue:"Füzérekben lógó, édes bogyós gyümölcs, amiből bort is készítenek.", answers:["szőlő"]}
+  ],
+  "T":[
+    {clue:"Üveg, ami fényes felületével visszaveri a képet.", answers:["tükör"]},
+    {clue:"Lassú mozgású hüllő, kemény páncéllal a hátán.", answers:["teknős"]},
+    {clue:"Kelyhes alakú, tavaszi virág.", answers:["tulipán"]}
+  ],
+  "Ty":[
+    {clue:"Háziasított madár, ami tojást ad és baromfiudvarban él.", answers:["tyúk"]},
+    {clue:"Apró, fehér virágú, alacsonyan növő gyomnövény.", answers:["tyúkhúr"]},
+    {clue:"(Ritkábban használt) ty-szó példa.", answers:["tyúktojás"]}
+  ],
+  "U":[
+    {clue:"Melléknév: valami, ami hányingert vagy elutasítást vált ki.", answers:["undorító"]},
+    {clue:"Kicsi, hosszú lábú rágcsáló, nagyokat tud ugrani.", answers:["ugróegér"]},
+    {clue:"Zöld, hosszúkás zöldség, amit savanyúságként is fogyasztunk.", answers:["uborka"]}
+  ],
+  "Ú":[
+    {clue:"Lapokból álló, nyomtatott kiadvány, amely híreket és cikkeket tartalmaz.", answers:["újság"]},
+    {clue:"A halakban lévő gázzal teli szerv, ami segít nekik lebegni.", answers:["úszóhólyag"]},
+    {clue:"Kis, széles levelű gyomnövény, gyógynövényként használják.", answers:["útifű"]}
+  ],
+  "Ü":[
+    {clue:"Átlátszó, törékeny anyag, amit palackokhoz vagy ablakokhoz használnak.", answers:["üveg"]},
+    {clue:"Kisebb rágcsáló, ami a föld alatt járatokban él.", answers:["ürge"]},
+    {clue:"Valami, amiben nincs semmi; nincs megtöltve.", answers:["üres"]}
+  ],
+  "Ű":[
+    {clue:"Jármű, amellyel az űrbe utaznak.", answers:["űrhajó"]},
+    {clue:"Szakember, aki az űrben dolgozik.", answers:["űrhajós"]},
+    {clue:"Az a tevékenység, amikor járművel elhagyjuk a Föld légkörét.", answers:["űrutazás"]}
+  ],
+  "V":[
+    {clue:"Díszes edény, amit virágok tárolására használnak.", answers:["váza"]},
+    {clue:"Nagy, vastag bőrű, növényevő afrikai emlős, sokat van a vízben.", answers:["víziló"]},
+    {clue:"A növény színes és illatos része.", answers:["virág"]}
+  ],
+  "Z":[
+    {clue:"Textil anyag, amit rúdra tűznek, országot vagy csapatot jelöl.", answers:["zászló"]},
+    {clue:"Fekete-fehér csíkos afrikai lófajta.", answers:["zebra"]},
+    {clue:"Gabonanövény, amit pehelyként is fogyasztunk.", answers:["zab"]}
+  ],
+  "Zs":[
+    {clue:"Kisebb pénzösszeg, amit gyerekek kapnak kisebb kiadásokra.", answers:["zsebpénz"]},
+    {clue:"A legmagasabb szárazföldi állat, hosszú nyakkal és foltos bundával.", answers:["zsiráf"]},
+    {clue:"Gyakori női név; bibliai eredetű név.", answers:["zsuzsanna"]}
+  ]
+};
+
+/* ====== DOM & STATE ====== */
+const ring = document.getElementById('ring');
+const clueEl = document.getElementById('clue');
+const answerEl = document.getElementById('answer');
+const submitBtn = document.getElementById('submit');
+const passBtn = document.getElementById('pass');
+const resetBtn = document.getElementById('reset');
+const feedback = document.getElementById('feedback');
+const scoreEl = document.getElementById('score');
+const solvedEl = document.getElementById('solved');
+const passedEl = document.getElementById('passed');
+const leftEl = document.getElementById('left');
+const totalEl = document.getElementById('total');
+const timerEl = document.getElementById('timer');
+const ding = document.getElementById('ding');
+let bonusEl = document.getElementById('bonus');
+
+let state = {
+  active: null,
+  current: null,
+  used: {},   // used indices per letter
+  started: false,
+  timeLeft: 5*60,
+  timerId: null,
+  score: 0,
+  solved: 0,
+  passed: 0
+};
+
+/* ====== RING: három gyűrűs elrendezés ====== */
+function buildRing(){
+  ring.innerHTML = '<div id="bonus" class="bonus">+10</div>';
+  bonusEl = document.getElementById('bonus');
+  const size = Math.min(ring.clientWidth, ring.clientHeight);
+  const cx = ring.clientWidth/2, cy = ring.clientHeight/2;
+
+  // három csoport: approx 14,14,10 (összesen 38)
+  const r1 = LETTERS.slice(0,14);    // külső
+  const r2 = LETTERS.slice(14,28);   // középső
+  const r3 = LETTERS.slice(28);      // belső
+
+  placeRing(r1, Math.min(size, ring.clientWidth)/2 - 60, cx, cy);
+  placeRing(r2, Math.min(size, ring.clientWidth)/2 - 130, cx, cy);
+  placeRing(r3, Math.min(size, ring.clientWidth)/2 - 200, cx, cy);
+
+  totalEl.textContent = LETTERS.length;
+  leftEl.textContent = LETTERS.length;
+}
+function placeRing(list, R, cx, cy){
+  const N = list.length;
+  list.forEach((L, i) => {
+    const angle = (i / N) * 2 * Math.PI - Math.PI/2;
+    const x = Math.cos(angle) * R + cx - 35;
+    const y = Math.sin(angle) * R + cy - 35;
+    const el = document.createElement('div');
+    el.className = 'letter';
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    el.style.fontSize = L.length > 1 ? '14px' : '18px';
+    el.textContent = L;
+    el.dataset.letter = L;
+    el.addEventListener('click', () => onLetterClick(L, el));
+    ring.appendChild(el);
+  });
+}
+window.addEventListener('resize', buildRing);
+
+/* ====== TIMER ====== */
+function renderTime(){
+  const m = String(Math.floor(state.timeLeft/60)).padStart(2,'0');
+  const s = String(state.timeLeft%60).padStart(2,'0');
+  timerEl.textContent = `${m}:${s}`;
+}
+function startTimerOnce(){
+  if(state.started) return;
+  state.started = true;
+  state.timerId = setInterval(()=>{
+    state.timeLeft--;
+    renderTime();
+    if(state.timeLeft <= 0){
+      clearInterval(state.timerId);
+      state.timerId = null;
+      endGame(false);
+    }
+  },1000);
+}
+
+/* ====== GAME LOGIC (JAVÍTOTT VÁLASZTÓLOGIKA) ====== */
+function onLetterClick(letter, el){
+  if(el.classList.contains('done')) return;
+  if(state.active && state.active !== letter) return;
+
+  state.active = letter;
+  document.querySelectorAll('.letter').forEach(x => x.classList.remove('active'));
+  el.classList.add('active');
+
+  // VÉLETLENSZERŰ, még nem használt index kiválasztása (típusbiztos)
+  const list = CLUES[letter] || [];
+  const usedArr = (state.used[letter] || []).map(Number); // biztos számok
+  const allIndices = list.map((_, i) => i);
+  const available = allIndices.filter(i => !usedArr.includes(i));
+
+  let idx;
+  if (available.length > 0) {
+    idx = available[Math.floor(Math.random() * available.length)];
+  } else {
+    // minden variációt használtunk -> újrakezdjük a ciklust, majd válasszunk véletlent
+    state.used[letter] = [];
+    idx = Math.floor(Math.random() * list.length);
+  }
+
+  // mentjük a használt indexet (számként)
+  state.used[letter] = (state.used[letter] || []).map(Number).concat(idx);
+  const item = list[idx];
+
+  state.current = { letter, idx, data: item };
+
+  clueEl.innerHTML = `<span class="big-letter">${letter}</span> ${item.clue}`;
+  feedback.textContent = "";
+  answerEl.disabled = false;
+  answerEl.value = "";
+  answerEl.focus();
+  submitBtn.disabled = false;
+  passBtn.disabled = false;
+
+  startTimerOnce();
+}
+
+function submitAnswer(){
+  if(!state.current) return;
+  const guess = answerEl.value.trim().toLowerCase();
+  if(!guess) return;
+  const valids = (state.current.data.answers||[]).map(a => a.toLowerCase());
+  if(valids.includes(guess)){
+    // mark done
+    document.querySelectorAll('.letter').forEach(l=>{
+      if(l.dataset.letter === state.current.letter){
+        l.classList.add('done'); l.classList.remove('active');
+      }
+    });
+    state.score += 10;
+    state.solved += 1;
+    scoreEl.textContent = state.score;
+    solvedEl.textContent = state.solved;
+    passedEl.textContent = state.passed;
+    leftEl.textContent = LETTERS.length - state.solved - state.passed;
+    feedback.innerHTML = `<span class="ok">Helyes! +10 pont</span>`;
+    try{ bonusEl.classList.add('show'); setTimeout(()=>bonusEl.classList.remove('show'),700); }catch(e){}
+    try{ ding.currentTime = 0; ding.play(); }catch(e){}
+    answerEl.disabled = true; submitBtn.disabled = true; passBtn.disabled = true;
+    clueEl.innerHTML = `<span class="muted">Válassz új betűt! Az idő közben fut.</span>`;
+    state.active = null; state.current = null;
+    if(state.solved === LETTERS.length){
+      endGame(true);
+    }
+  } else {
+    feedback.innerHTML = `<span class="bad">Nem ez. Próbáld újra vagy passzolj.</span>`;
+  }
+}
+
+function passCurrent(){
+  if(!state.current) return;
+  document.querySelectorAll('.letter').forEach(l=>{
+    if(l.dataset.letter === state.current.letter){
+      l.classList.add('passed'); l.classList.remove('active');
+    }
+  });
+  state.passed += 1;
+  passedEl.textContent = state.passed;
+  leftEl.textContent = LETTERS.length - state.solved - state.passed;
+  feedback.innerHTML = `<span class="muted">Passz — később visszatérhetsz rá.</span>`;
+  answerEl.disabled = true; submitBtn.disabled = true; passBtn.disabled = true;
+  clueEl.innerHTML = `<span class="muted">Válassz másik betűt!</span>`;
+  state.active = null; state.current = null;
+}
+
+/* ====== END & RESET ====== */
+function endGame(allDone){
+  if(state.timerId){ clearInterval(state.timerId); state.timerId = null; }
+  answerEl.disabled = true; submitBtn.disabled = true; passBtn.disabled = true;
+  if(allDone){
+    clueEl.innerHTML = `Kész! Megoldva: <b>${state.solved}</b>. Összpont: <b>${state.score}</b>.`;
+    feedback.innerHTML = `<span class="ok">Gratulálok — minden betű megoldva!</span>`;
+  } else {
+    clueEl.innerHTML = `Lejárt az idő. Megoldva: <b>${state.solved}</b>, passz: <b>${state.passed}</b>. Összpont: <b>${state.score}</b>.`;
+    feedback.innerHTML = `<span class="bad">Idő lejárt — jó próbálkozás!</span>`;
+  }
+}
+
+function resetAll(){
+  if(state.timerId){ clearInterval(state.timerId); state.timerId = null; }
+  state = { active:null, current:null, used:{}, started:false, timeLeft:5*60, timerId:null, score:0, solved:0, passed:0 };
+  document.querySelectorAll('.letter').forEach(l=>l.classList.remove('done','passed','active'));
+  scoreEl.textContent = '0'; solvedEl.textContent = '0'; passedEl.textContent = '0';
+  leftEl.textContent = LETTERS.length; totalEl.textContent = LETTERS.length;
+  timerEl.textContent = '05:00';
+  clueEl.innerHTML = `<span class="muted">Kattints egy betűre — az 5 perc az első kattintástól indul.</span>`;
+  feedback.textContent = '';
+  answerEl.value = ''; answerEl.disabled = true; submitBtn.disabled = true; passBtn.disabled = true;
+}
+
+/* ====== ESEMÉNYEK ====== */
+submitBtn.addEventListener('click', submitAnswer);
+passBtn.addEventListener('click', passCurrent);
+resetBtn.addEventListener('click', resetAll);
+answerEl.addEventListener('keydown', (e)=>{ if(e.key === 'Enter'){ e.preventDefault(); submitAnswer(); } });
+
+/* ====== INIT ====== */
+buildRing();
+renderTime();
+totalEl.textContent = LETTERS.length;
+leftEl.textContent = LETTERS.length;
+
+</script>
+</body>
+</html>
